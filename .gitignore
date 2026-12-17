@@ -1,0 +1,7 @@
+config.env
+*.env
+!config.env.example
+logs/
+.watch.stop
+__pycache__/
+*.pyc

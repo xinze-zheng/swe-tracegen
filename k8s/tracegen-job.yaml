@@ -1,0 +1,46 @@
+# N pods x 8 MI355X for trace generation, idle (sleep infinity); cluster/watch.sh does the rest through kubectl exec.
+# Same image, GPU request, host network, shared volume and tolerations as the Job used for the Qwen4 runs, minus its
+# RDMA settings (trace generation needs no inter-node traffic). Submit: kubectl --context <ctx> apply -f k8s/tracegen-job.yaml
+# Pod names start with the Job name ("tracegen-"), which is POD_PREFIX in config.env.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tracegen
+  labels:
+    kueue.x-k8s.io/queue-name: default
+spec:
+  parallelism: 4
+  completions: 4
+  completionMode: Indexed
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: tracegen
+    spec:
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 60
+      # As in the Job the runs used: the pod's hostname is the node name, which the drivers record as claim owners.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: workspace
+          # Any Ubuntu 22.04 image with python3, curl, git and apt works: setup_pod.sh puts the rest on the local disk.
+          image: public.ecr.aws/c0j9y8m2/skyrl-test:megatron-rocm-cda222a1
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-lc", "exec sleep infinity"]
+          resources:
+            limits:
+              amd.com/gpu: "8"
+          volumeMounts:
+            - { name: shm, mountPath: /dev/shm }
+            - { name: shared, mountPath: /mnt/shared }
+      tolerations:
+        - { key: amd.com/gpu, operator: Equal, value: present, effect: NoSchedule }
+      nodeSelector:
+        node-role.kubernetes.io/gpu-worker: ""
+      volumes:
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: 64Gi }
+        - name: shared
+          hostPath: { path: /mnt/shared }

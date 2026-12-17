@@ -1,0 +1,13 @@
+[project]
+name = "post-train-eval-swe-bench-verified"
+version = "0.1.0"
+description = "SWE-bench Verified against a vLLM server: Harbor (Dune sandboxes) with mini-swe-agent on the host."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "harbor[daytona]==0.27.0",
+    "mini-swe-agent==2.4.6",
+    "pyyaml>=6",
+]
+
+[tool.uv]
+package = false
